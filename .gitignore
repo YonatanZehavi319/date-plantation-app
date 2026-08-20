@@ -1,0 +1,8 @@
+# Local config with your keys + admin password — do NOT commit.
+# Copy config.example.js → config.js and fill in your own values.
+js/config.js
+
+# OS / editor junk
+.DS_Store
+Thumbs.db
+*.log

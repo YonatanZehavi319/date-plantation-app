@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#3f7d3f" />
+  <title>ניהול — מטעי תמרים</title>
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <div class="wrap">
+    <header class="app-header">
+      <div class="logo">🔐</div>
+      <div>
+        <h1>לוח ניהול — הגשות</h1>
+        <p>צפייה וייצוא של הנתונים שנאספו</p>
+      </div>
+    </header>
+
+    <div id="config-banner" class="banner" style="display:none">
+      ⚠️ החיבור ל-Supabase לא הוגדר עדיין. יש למלא את הפרטים בקובץ
+      <code>js/config.js</code>.
+    </div>
+
+    <!-- Login gate -->
+    <div id="login" class="card login" style="display:none">
+      <div class="field">
+        <label for="pw">סיסמת מנהל/ת</label>
+        <input type="password" id="pw" autocomplete="current-password" />
+      </div>
+      <button id="login-btn" class="btn">כניסה</button>
+    </div>
+
+    <!-- Dashboard -->
+    <div id="dash" style="display:none">
+      <div class="admin-bar">
+        <div class="stat"><b id="count">0</b><span>סה"כ הגשות</span></div>
+        <button id="refresh-btn" class="btn secondary">↻ רענון</button>
+        <button id="export-btn" class="btn">⬇ ייצוא CSV</button>
+        <button id="logout-btn" class="btn secondary">יציאה</button>
+      </div>
+      <div id="table-container" class="table-scroll"></div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+  <script src="js/config.js"></script>
+  <script src="js/fields.js"></script>
+  <script src="js/admin.js"></script>
+</body>
+</html>
