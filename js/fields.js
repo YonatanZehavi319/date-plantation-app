@@ -33,13 +33,6 @@ window.FIELDS = [
     ],
   },
   {
-    key: "variety",
-    label: "זן התמר",
-    type: "select",
-    required: true,
-    options: ["מג'הול", "ברהי", "דקל נור", "חיאני", "חדראווי", "אחר"],
-  },
-  {
     key: "tree_age",
     label: "גיל העץ (שנים)",
     type: "integer",
@@ -69,36 +62,10 @@ window.FIELDS = [
     step: "0.1",
   },
   {
-    key: "bunches_per_tree",
-    label: "מספר אשכולות לעץ",
-    type: "integer",
-    min: 0,
-  },
-  {
-    key: "yield_kg",
-    label: 'יבול לעץ (ק"ג)',
-    type: "number",
-    min: 0,
-    step: "0.1",
-  },
-  {
     key: "irrigation_method",
     label: "שיטת השקיה",
     type: "select",
     options: ["טפטוף", "המטרה", "שילוב", "אחר"],
-  },
-  {
-    key: "water_ec",
-    label: "מוליכות חשמלית של המים EC (dS/m)",
-    type: "number",
-    min: 0,
-    step: "0.01",
-  },
-  {
-    key: "temperature_c",
-    label: "טמפרטורה (°C)",
-    type: "number",
-    step: "0.1",
   },
   {
     key: "pest_observed",

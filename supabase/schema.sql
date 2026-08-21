@@ -10,16 +10,11 @@ create table if not exists public.date_samples (
   sample_date       date,               -- תאריך הדגימה
   plot_id           text,               -- מזהה / שם החלקה
   region            text not null,      -- אזור בישראל
-  variety           text not null,      -- זן התמר
   tree_age          integer,            -- גיל העץ (שנים)
   water_use_m3      numeric,            -- שימוש במים (קוב)
   water_evaporated  numeric,            -- כמות מים שהתאדו (מ"מ)
   lulav_length_cm   numeric,            -- אורך הלולב (ס"מ)
-  bunches_per_tree  integer,            -- מספר אשכולות לעץ
-  yield_kg          numeric,            -- יבול לעץ (ק"ג)
   irrigation_method text,               -- שיטת השקיה
-  water_ec          numeric,            -- מוליכות חשמלית EC (dS/m)
-  temperature_c     numeric,            -- טמפרטורה (°C)
   pest_observed     boolean default false, -- נצפו מזיקים/מחלות
   notes             text                -- הערות
 );
