@@ -8,23 +8,36 @@ const fs = require("fs");
 const path = require("path");
 const { Pool } = require("pg");
 
-if (!process.env.DATABASE_URL) {
-  console.warn(
-    "⚠️  DATABASE_URL is not set. Copy server/.env.example to server/.env and fill it in."
-  );
-}
-
 // AWS RDS requires SSL. For a demo we accept RDS's certificate without a local
 // CA bundle (rejectUnauthorized:false). For production, download the RDS CA
 // cert and verify it properly. Set PGSSL=false only for a local Postgres.
 const useSsl = process.env.PGSSL !== "false";
 
-const pool = new Pool({
-  connectionString: process.env.DATABASE_URL,
-  ssl: useSsl ? { rejectUnauthorized: false } : false,
-  max: 5,
-  connectionTimeoutMillis: 10000,
-});
+// Two ways to configure the connection:
+//  1) DATABASE_URL=postgres://user:pass@host:5432/db   (one string)
+//  2) discrete PGHOST/PGPORT/PGUSER/PGPASSWORD/PGDATABASE vars (safer if the
+//     password contains special characters like @ : / #)
+const poolConfig = process.env.DATABASE_URL
+  ? { connectionString: process.env.DATABASE_URL }
+  : {
+      host: process.env.PGHOST,
+      port: process.env.PGPORT ? Number(process.env.PGPORT) : 5432,
+      user: process.env.PGUSER,
+      password: process.env.PGPASSWORD,
+      database: process.env.PGDATABASE || "postgres",
+    };
+
+if (!process.env.DATABASE_URL && !process.env.PGHOST) {
+  console.warn(
+    "⚠️  No DB config found. Copy server/.env.example to server/.env and fill it in."
+  );
+}
+
+poolConfig.ssl = useSsl ? { rejectUnauthorized: false } : false;
+poolConfig.max = 5;
+poolConfig.connectionTimeoutMillis = 10000;
+
+const pool = new Pool(poolConfig);
 
 pool.on("error", (err) => {
   console.error("Unexpected DB pool error:", err.message);
