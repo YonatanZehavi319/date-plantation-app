@@ -1,103 +1,110 @@
 # 🌴 איסוף נתונים — מטעי תמרים (Date Plantation Data Collection)
 
-אב-טיפוס לאפליקציית ווב לאיסוף נתונים על מטעי תמרים בישראל.
-עובד מצוין בטלפון (דפדפן) ובמחשב. הנתונים נשמרים במסד נתונים מקוון (Supabase).
+מערכת ווב תלת-שכבתית לאיסוף נתונים על מטעי תמרים בישראל.
+A **3-tier web system**: mobile-friendly RTL frontend → **Node/Express backend** →
+**AWS RDS (PostgreSQL)** in the cloud.
 
-A mobile-friendly web app (RTL/Hebrew) that collects date-plantation data into a
-hosted Postgres database via **Supabase**. No build step — plain HTML/CSS/JS.
-
-## מה יש כאן / What's inside
-
-| קובץ | תיאור |
-|------|-------|
-| `index.html` | הטופס הציבורי — כל אחד יכול למלא ולשלוח |
-| `admin.html` | לוח ניהול מוגן בסיסמה — צפייה + ייצוא CSV |
-| `js/config.js` | **ההגדרות שלך** — כתובת Supabase, מפתח, וסיסמת מנהל |
-| `js/fields.js` | הגדרת שדות הטופס (מקור אמת יחיד) |
-| `js/form.js` / `js/admin.js` | לוגיקה |
-| `css/styles.css` | עיצוב (מותאם RTL, מובייל, ומצב כהה) |
-| `supabase/schema.sql` | ה-SQL ליצירת הטבלה |
-
----
-
-## הגדרה — 4 שלבים / Setup in 4 steps
-
-### 1. יצירת פרויקט Supabase (חינם)
-1. היכנס/י ל-<https://supabase.com> → **Sign up** (אפשר עם Google/GitHub).
-2. **New project** → תן/י שם (למשל `date-plantations`), בחר/י סיסמה למסד, ואזור
-   (למשל *Frankfurt* קרוב לישראל) → **Create new project**. יצירה לוקחת ~דקה.
-
-### 2. יצירת הטבלה
-1. בתפריט הצד: **SQL Editor** → **New query**.
-2. העתק/י את כל התוכן של `supabase/schema.sql` והדבק/י.
-3. לחצ/י **Run**. אמור להופיע "Success".
-
-### 3. חיבור האפליקציה
-1. בתפריט הצד: **Project Settings** (גלגל שיניים) → **API**.
-2. העתק/י:
-   - **Project URL** → הדבק/י ב-`SUPABASE_URL` שבקובץ `js/config.js`
-   - **anon public** key → הדבק/י ב-`SUPABASE_ANON_KEY`
-3. שנה/י את `ADMIN_PASSWORD` לסיסמה משלך (לדף הניהול).
-4. שמור/י את הקובץ.
-
-> המפתח `anon` הוא **ציבורי** ומיועד לצד-לקוח — מותר לשים אותו בקוד.
-> אל תשים/י לעולם את מפתח ה-`service_role` בקוד הצד-לקוח.
-
-### 4. הרצה
-- **מקומית לבדיקה:** פשוט פתח/י את `index.html` בדפדפן. (אם משהו לא נטען,
-  הרצ/י שרת מקומי — ראה/י "הרצה מקומית" למטה.)
-- **באוויר (כדי לשתף קישור):** ראה/י "פרסום" למטה.
-
----
-
-## הרצה מקומית / Run locally
-
-מומלץ להריץ דרך שרת קטן (חלק מהדפדפנים חוסמים `file://`):
-
-```bash
-# בתוך תיקיית הפרויקט
-python -m http.server 8000
+```
+[ דפדפן / טופס ]  ──►  [ שרת Backend (Express) ]  ──►  [ AWS RDS · PostgreSQL ]
+   frontend              validates + holds the           cloud database
+   (public/)             DB password secretly            (your data)
+                         (server/)
 ```
 
-ואז לפתוח <http://localhost:8000> בדפדפן.
+The browser never touches the database directly. It calls the backend API, which
+holds the DB credentials, validates the input, and runs parameterized SQL.
+
+## מבנה הפרויקט / Project structure
+
+| נתיב | תיאור |
+|------|-------|
+| `public/` | הפרונט-אנד (מוגש ע"י השרת): `index.html`, `admin.html`, `css/`, `js/` |
+| `public/js/fields.js` | הגדרת השדות — **מקור אמת יחיד** (משמש גם בדפדפן וגם בשרת) |
+| `server/index.js` | ה-API של השרת (Express): `/api/submissions`, `/api/health` |
+| `server/db.js` | חיבור ל-PostgreSQL (pg pool) |
+| `server/schema.sql` | יצירת הטבלה (רץ אוטומטית באתחול) |
+| `server/.env` | **הסודות שלך** (סיסמת DB, סיסמת ניהול) — לא נכנס ל-git |
 
 ---
 
-## פרסום — לשתף קישור עם אחרים / Publish
+## שלב 1 — יצירת מסד נתונים ב-AWS RDS (PostgreSQL)
 
-הכי פשוט (חינם, גרירה בלבד):
-1. היכנס/י ל-<https://app.netlify.com/drop>.
-2. גרור/י את **כל תיקיית הפרויקט** לתוך העמוד.
-3. תקבל/י קישור (למשל `https://something.netlify.app`) — זה הטופס.
-   דף הניהול נמצא ב-`.../admin.html`.
+1. היכנס/י ל-<https://aws.amazon.com> → צור/י חשבון (נדרש כרטיס אשראי גם ל-Free Tier).
+2. בקונסולה, חפש/י **RDS** → **Create database**.
+3. בחר/י:
+   - **Standard create** → **PostgreSQL**
+   - Templates → **Free tier**
+   - **DB instance identifier**: `date-plantations`
+   - **Master username**: `postgres` · **Master password**: בחר/י סיסמה (זכור/י אותה)
+   - **Public access: Yes** (כדי להתחבר מהמחשב שלך לצורך ההדגמה)
+4. **Create database**. ההקמה לוקחת מספר דקות.
+5. כשמוכן — פתח/י את המופע והעתק/י את ה-**Endpoint** (למשל
+   `date-plantations.abcdef.eu-central-1.rds.amazonaws.com`).
+6. **פתיחת גישה (Security Group):** במופע → כרטיסיית **Connectivity & security** →
+   **VPC security groups** → **Inbound rules** → **Edit** → **Add rule**:
+   Type **PostgreSQL**, Port **5432**, Source **My IP** → Save.
+   *(זה מתיר למחשב שלך להתחבר. בלי זה החיבור ייתקע.)*
 
-אפשר גם: Vercel, Cloudflare Pages, GitHub Pages — כל אירוח אתרים סטטי מתאים.
+> ⚠️ **חשוב לעצור אחרי ההדגמה:** ב-RDS → בחר/י את המופע → **Actions → Stop**
+> (או **Delete**) כדי לא לצבור חיוב. הגדר/י גם **Billing alarm** בחשבון.
 
-> טיפ למובייל: פותחים את הקישור בטלפון → תפריט הדפדפן → **הוסף למסך הבית**,
-> וזה יתנהג כמו אפליקציה.
+## שלב 2 — התקנת Node.js
+
+הורד/י והתקן/י את הגרסה LTS מ-<https://nodejs.org>. לבדיקה:
+
+```bash
+node -v
+npm -v
+```
+
+## שלב 3 — הגדרת השרת
+
+```bash
+cd server
+npm install
+```
+
+צור/י קובץ `server/.env` (העתק/י מ-`.env.example`) ומלא/י:
+
+```
+DATABASE_URL=postgres://postgres:הסיסמה_שלך@ה-endpoint:5432/postgres
+ADMIN_PASSWORD=בחר_סיסמה_לניהול
+PORT=3000
+PGSSL=true
+```
+
+## שלב 4 — הרצה
+
+```bash
+cd server
+npm start
+```
+
+פתח/י בדפדפן:
+- טופס: <http://localhost:3000>
+- ניהול: <http://localhost:3000/admin.html> (הסיסמה מ-`ADMIN_PASSWORD`)
+
+השרת יוצר את הטבלה אוטומטית בהפעלה הראשונה.
 
 ---
 
-## שינוי השדות / Changing the fields
+## ה-API / The API
 
-כל השדות מוגדרים במקום אחד: `js/fields.js`. הוספה/הסרה/שינוי שם — ערוך/י שם.
-**חשוב:** אם מוסיפים או מסירים שדה, צריך גם לעדכן את הטבלה ב-Supabase
-(להוסיף/להסיר עמודה תואמת ב-`supabase/schema.sql` או דרך ה-SQL Editor).
+| Endpoint | Method | תיאור | הרשאה |
+|----------|--------|-------|-------|
+| `/api/submissions` | `POST` | שמירת הגשה אחת | ציבורי |
+| `/api/submissions` | `GET`  | כל ההגשות (לניהול) | דורש header `x-admin-password` |
+| `/api/health` | `GET` | בדיקת חיבור ל-DB | ציבורי |
 
-סוגי שדות נתמכים: `text`, `textarea`, `number`, `integer`, `date`, `select`
-(עם `options`), `boolean`.
+## שינוי השדות / Changing fields
 
----
+עורכים **רק** את `public/js/fields.js` — הפרונט והשרת שניהם נגזרים ממנו.
+אם מוסיפים/מסירים שדה, יש לעדכן גם עמודה תואמת ב-`server/schema.sql`
+(ולהריץ `ALTER TABLE` על מסד הנתונים הקיים).
 
-## אבטחה — הערה חשובה / Security note
+## אבטחה / Security notes
 
-זהו **אב-טיפוס**. סיסמת דף הניהול נבדקת בצד-הלקוח בלבד, ומדיניות ה-RLS
-מאפשרת קריאה עם המפתח הציבורי. זה בסדר להדגמה, אבל **לא** להגנה על נתונים
-רגישים באמת.
-
-כדי להפוך את זה לאמיתי:
-- הסר/י את מדיניות ה-`public can read` מ-`schema.sql`.
-- הפעל/י **Supabase Auth** והחלף/י את שער הסיסמה בדף הניהול בהתחברות אמיתית,
-  עם מדיניות RLS שמתירה קריאה רק למשתמשים מחוברים.
-
-אשמח לעזור להוסיף את זה כשתרצה/י.
+- סיסמת מסד הנתונים נמצאת **רק** ב-`server/.env` (בצד השרת) — לא בדפדפן ולא ב-git.
+- SQL פרמטרי (`$1, $2`) מגן מפני SQL injection.
+- דף הניהול נבדק **בצד השרת** (`x-admin-password`).
+- לפרודקשן: אימות תעודת ה-SSL של RDS כראוי, ומעבר לאימות משתמשים אמיתי (JWT/סשן).

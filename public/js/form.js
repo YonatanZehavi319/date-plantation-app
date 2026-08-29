@@ -1,26 +1,11 @@
 // ============================================================
-//  Public form logic: build inputs, validate, insert into Supabase.
+//  Public form logic: build inputs, validate, POST to the backend.
+//  The browser talks ONLY to our backend (/api/...), never to the DB.
 // ============================================================
 (function () {
   "use strict";
 
-  var cfg = window.APP_CONFIG || {};
   var FIELDS = window.FIELDS || [];
-
-  var configured =
-    cfg.SUPABASE_URL &&
-    cfg.SUPABASE_ANON_KEY &&
-    cfg.SUPABASE_URL.indexOf("YOUR-PROJECT") === -1 &&
-    cfg.SUPABASE_ANON_KEY.indexOf("YOUR-") === -1;
-
-  var sb = null;
-  if (configured && window.supabase) {
-    sb = window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY);
-  } else {
-    var b = document.getElementById("config-banner");
-    if (b) b.style.display = "block";
-  }
-
   var form = document.getElementById("data-form");
   var submitBtn = document.getElementById("submit-btn");
 
@@ -63,7 +48,6 @@
       input = document.createElement("textarea");
       if (f.placeholder) input.placeholder = f.placeholder;
     } else if (f.type === "boolean") {
-      // switch markup: label on the right, toggle on the left
       var sw = document.createElement("label");
       sw.className = "switch";
       input = document.createElement("input");
@@ -99,13 +83,18 @@
     return wrap;
   }
 
-  // ---- Submit handler ----
+  // ---- Health check: warn if the backend/DB is down ----
+  fetch("/api/health")
+    .then(function (r) {
+      if (!r.ok) throw new Error("health");
+    })
+    .catch(function () {
+      document.getElementById("config-banner").style.display = "block";
+    });
+
+  // ---- Submit handler → POST to backend ----
   form.addEventListener("submit", function (e) {
     e.preventDefault();
-    if (!sb) {
-      toast("החיבור ל-Supabase לא הוגדר. ראה/י README.md", "err");
-      return;
-    }
 
     var row = {};
     var firstInvalid = null;
@@ -141,17 +130,21 @@
     submitBtn.disabled = true;
     submitBtn.textContent = "שולח...";
 
-    sb.from(cfg.TABLE_NAME || "date_samples")
-      .insert([row])
+    fetch("/api/submissions", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(row),
+    })
+      .then(function (r) {
+        return r.json().then(function (data) {
+          return { status: r.status, data: data };
+        });
+      })
       .then(function (res) {
         submitBtn.disabled = false;
         submitBtn.textContent = "שליחה";
-        if (res.error) {
-          console.error(res.error);
-          toast("שגיאה בשליחה: " + res.error.message, "err");
-        } else {
+        if (res.status >= 200 && res.status < 300 && res.data.ok) {
           form.reset();
-          // restore date default
           FIELDS.forEach(function (f) {
             if (f.defaultToday) {
               document.getElementById("f_" + f.key).value = new Date()
@@ -161,7 +154,14 @@
           });
           toast("✅ הנתונים נשלחו בהצלחה!", "ok");
           window.scrollTo({ top: 0, behavior: "smooth" });
+        } else {
+          toast("שגיאה: " + (res.data.error || "שליחה נכשלה"), "err");
         }
+      })
+      .catch(function () {
+        submitBtn.disabled = false;
+        submitBtn.textContent = "שליחה";
+        toast("לא ניתן להתחבר לשרת. ודא/י שהשרת רץ.", "err");
       });
   });
 

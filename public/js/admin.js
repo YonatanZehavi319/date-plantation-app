@@ -1,37 +1,56 @@
 // ============================================================
-//  Admin dashboard: password gate, fetch rows, table, CSV export.
-//  NOTE: the password check is client-side only (prototype-level).
-//  For real security, use Supabase Auth + RLS (see README.md).
+//  Admin dashboard: password gate, fetch rows via backend, CSV export.
+//  The password is sent to the backend and verified THERE (server-side),
+//  so the data is not publicly readable — a real improvement over the
+//  browser-only check in the Supabase prototype.
 // ============================================================
 (function () {
   "use strict";
 
-  var cfg = window.APP_CONFIG || {};
   var FIELDS = window.FIELDS || [];
-  var SESSION_KEY = "date_admin_ok";
-
-  var configured =
-    cfg.SUPABASE_URL &&
-    cfg.SUPABASE_ANON_KEY &&
-    cfg.SUPABASE_URL.indexOf("YOUR-PROJECT") === -1 &&
-    cfg.SUPABASE_ANON_KEY.indexOf("YOUR-") === -1;
-
-  var sb = null;
-  if (configured && window.supabase) {
-    sb = window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY);
-  } else {
-    document.getElementById("config-banner").style.display = "block";
-  }
+  var PW_KEY = "date_admin_pw";
 
   var loginEl = document.getElementById("login");
   var dashEl = document.getElementById("dash");
   var pwEl = document.getElementById("pw");
   var rows = [];
 
-  // Column definitions: form fields + timestamp
   var COLUMNS = FIELDS.map(function (f) {
     return { key: f.key, label: f.label, type: f.type };
   });
+
+  function currentPw() {
+    return sessionStorage.getItem(PW_KEY) || "";
+  }
+
+  // ---- Fetch rows from backend using the stored admin password ----
+  function loadData() {
+    var container = document.getElementById("table-container");
+    container.innerHTML = '<div class="empty">טוען...</div>';
+
+    fetch("/api/submissions", {
+      headers: { "x-admin-password": currentPw() },
+    })
+      .then(function (r) {
+        if (r.status === 401) {
+          sessionStorage.removeItem(PW_KEY);
+          showLogin();
+          toast("סיסמה שגויה", "err");
+          throw new Error("unauthorized");
+        }
+        return r.json();
+      })
+      .then(function (data) {
+        rows = (data && data.rows) || [];
+        document.getElementById("count").textContent = rows.length;
+        renderTable(rows);
+      })
+      .catch(function (e) {
+        if (e.message === "unauthorized") return;
+        container.innerHTML =
+          '<div class="empty">שגיאה בטעינה. ודא/י שהשרת רץ.</div>';
+      });
+  }
 
   // ---- Auth gate ----
   function showDash() {
@@ -45,11 +64,8 @@
     pwEl.focus();
   }
 
-  if (sessionStorage.getItem(SESSION_KEY) === "1") {
-    showDash();
-  } else {
-    showLogin();
-  }
+  if (currentPw()) showDash();
+  else showLogin();
 
   document.getElementById("login-btn").addEventListener("click", tryLogin);
   pwEl.addEventListener("keydown", function (e) {
@@ -57,47 +73,18 @@
   });
 
   function tryLogin() {
-    if (pwEl.value === (cfg.ADMIN_PASSWORD || "")) {
-      sessionStorage.setItem(SESSION_KEY, "1");
-      pwEl.value = "";
-      showDash();
-    } else {
-      toast("סיסמה שגויה", "err");
-      pwEl.select();
-    }
+    // Store the password, then let the backend validate it on the next request.
+    sessionStorage.setItem(PW_KEY, pwEl.value);
+    pwEl.value = "";
+    showDash();
   }
 
   document.getElementById("logout-btn").addEventListener("click", function () {
-    sessionStorage.removeItem(SESSION_KEY);
+    sessionStorage.removeItem(PW_KEY);
     showLogin();
   });
   document.getElementById("refresh-btn").addEventListener("click", loadData);
   document.getElementById("export-btn").addEventListener("click", exportCsv);
-
-  // ---- Data load ----
-  function loadData() {
-    if (!sb) {
-      toast("החיבור ל-Supabase לא הוגדר.", "err");
-      return;
-    }
-    var container = document.getElementById("table-container");
-    container.innerHTML = '<div class="empty">טוען...</div>';
-
-    sb.from(cfg.TABLE_NAME || "date_samples")
-      .select("*")
-      .order("created_at", { ascending: false })
-      .then(function (res) {
-        if (res.error) {
-          console.error(res.error);
-          container.innerHTML =
-            '<div class="empty">שגיאה בטעינה: ' + res.error.message + "</div>";
-          return;
-        }
-        rows = res.data || [];
-        document.getElementById("count").textContent = rows.length;
-        renderTable(rows);
-      });
-  }
 
   function fmt(val, type) {
     if (val === null || val === undefined || val === "") return "—";
@@ -132,7 +119,7 @@
     container.innerHTML = html;
   }
 
-  // ---- CSV export (Excel-friendly, UTF-8 BOM for Hebrew) ----
+  // ---- CSV export (UTF-8 BOM so Excel reads Hebrew) ----
   function exportCsv() {
     if (!rows.length) {
       toast("אין נתונים לייצוא", "err");
@@ -157,13 +144,12 @@
       lines.push(cells.map(csvCell).join(","));
     });
 
-    var csv = "﻿" + lines.join("\r\n"); // BOM so Excel reads Hebrew
+    var csv = "﻿" + lines.join("\r\n");
     var blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
     var url = URL.createObjectURL(blob);
     var a = document.createElement("a");
     a.href = url;
-    a.download =
-      "date_samples_" + new Date().toISOString().slice(0, 10) + ".csv";
+    a.download = "date_samples_" + new Date().toISOString().slice(0, 10) + ".csv";
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
@@ -183,7 +169,6 @@
       .replace(/>/g, "&gt;");
   }
 
-  // ---- Toast ----
   var toastEl = document.getElementById("toast");
   var toastTimer = null;
   function toast(msg, kind) {

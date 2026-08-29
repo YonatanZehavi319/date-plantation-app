@@ -1,6 +1,9 @@
-# Local config with your keys + admin password — do NOT commit.
-# Copy config.example.js → config.js and fill in your own values.
-js/config.js
+# Backend secrets — DB password, admin password. NEVER commit.
+server/.env
+
+# Node dependencies
+node_modules/
+server/node_modules/
 
 # OS / editor junk
 .DS_Store
